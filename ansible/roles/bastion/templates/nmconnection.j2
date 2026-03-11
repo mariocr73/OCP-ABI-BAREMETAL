@@ -1,0 +1,14 @@
+[connection]
+id={{ bastion.nic }}
+type=ethernet
+interface-name={{ bastion.nic }}
+autoconnect=true
+
+[ipv4]
+method=manual
+addresses={{ bastion.ip }}/{{ libvirt_network.prefix }}
+gateway={{ bastion.gw }}
+dns={{ bastion.dns }}
+
+[ipv6]
+method=disabled

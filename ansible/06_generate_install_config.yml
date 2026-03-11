@@ -1,0 +1,93 @@
+---
+# ===========================================================
+# Phase 6: Generate install-config.yaml + agent-config.yaml
+# Queries sushy-emulator for System IDs and renders templates
+# Agent-based Installer for SNO + Worker
+# ===========================================================
+- name: Generate install-config.yaml and agent-config.yaml
+  hosts: hypervisor
+  tags: [install-config]
+
+  tasks:
+    - name: Read pull secret from file
+      set_fact:
+        pull_secret: "{{ lookup('file', pull_secret_file) }}"
+
+    - name: Query Redfish for all system IDs
+      uri:
+        url: "https://{{ hypervisor_ip }}:{{ sushy.port }}/redfish/v1/Systems/"
+        user: "{{ sushy.user }}"
+        password: "{{ sushy.password }}"
+        validate_certs: false
+        return_content: true
+      register: redfish_systems
+
+    - name: Query each Redfish system for VM name
+      uri:
+        url: "https://{{ hypervisor_ip }}:{{ sushy.port }}{{ item['@odata.id'] }}"
+        user: "{{ sushy.user }}"
+        password: "{{ sushy.password }}"
+        validate_certs: false
+        return_content: true
+      register: redfish_details
+      loop: "{{ (redfish_systems.content | from_json).Members }}"
+      loop_control:
+        label: "{{ item['@odata.id'] }}"
+
+    - name: Build VM name to System ID mapping
+      set_fact:
+        vm_system_ids: "{{ vm_system_ids | default({}) | combine({(item.json.Name): (item.json.Id)}) }}"
+      loop: "{{ redfish_details.results }}"
+      loop_control:
+        label: "{{ item.json.Name }}"
+
+    - name: Display VM to System ID mapping
+      debug:
+        msg: "{{ item.key }}: {{ item.value }}"
+      loop: "{{ vm_system_ids | dict2items }}"
+
+    - name: Enrich masters with Redfish System IDs
+      set_fact:
+        masters_with_bmc: >-
+          {{ masters_with_bmc | default([]) + [item | combine({'system_id': vm_system_ids[item.name] | default('UUID_NOT_FOUND')})] }}
+      loop: "{{ masters }}"
+
+    - name: Enrich workers with Redfish System IDs
+      set_fact:
+        workers_with_bmc: >-
+          {{ workers_with_bmc | default([]) + [item | combine({'system_id': vm_system_ids[item.name] | default('UUID_NOT_FOUND')})] }}
+      loop: "{{ workers | default([]) }}"
+
+    - name: Create output directory
+      file:
+        path: "{{ playbook_dir }}/../output"
+        state: directory
+        mode: '0755'
+
+    - name: Generate install-config.yaml
+      template:
+        src: "{{ playbook_dir }}/templates/install-config.yaml.j2"
+        dest: "{{ playbook_dir }}/../output/install-config.yaml"
+        mode: '0600'
+
+    - name: Generate agent-config.yaml
+      template:
+        src: "{{ playbook_dir }}/templates/agent-config.yaml.j2"
+        dest: "{{ playbook_dir }}/../output/agent-config.yaml"
+        mode: '0600'
+
+    - name: Backup configs (installer consumes originals)
+      copy:
+        src: "{{ playbook_dir }}/../output/{{ item }}"
+        dest: "{{ playbook_dir }}/../output/{{ item }}.bak"
+        remote_src: true
+      loop:
+        - install-config.yaml
+        - agent-config.yaml
+
+    - name: Display next steps
+      debug:
+        msg:
+          - "install-config.yaml and agent-config.yaml generated in output/"
+          - "Backups saved as .bak (installer consumes originals)"
+          - "Run: openshift-install agent create image --dir=output/ --log-level=info"

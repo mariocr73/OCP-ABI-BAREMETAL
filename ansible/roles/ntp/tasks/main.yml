@@ -1,0 +1,28 @@
+---
+- name: Install chrony
+  dnf:
+    name: chrony
+    state: present
+
+- name: Configure chrony as NTP server for cluster network
+  template:
+    src: chrony.conf.j2
+    dest: /etc/chrony.conf
+    owner: root
+    group: root
+    mode: '0644'
+    backup: true
+  notify: restart chronyd
+
+- name: Ensure chronyd is enabled and started
+  systemd:
+    name: chronyd
+    enabled: true
+    state: started
+
+- name: Open NTP port in firewall
+  firewalld:
+    service: ntp
+    permanent: true
+    state: enabled
+  notify: reload firewall

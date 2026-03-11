@@ -1,0 +1,40 @@
+---
+- name: Install haproxy
+  dnf:
+    name: haproxy
+    state: present
+
+- name: Deploy HAProxy configuration
+  template:
+    src: "{{ playbook_dir }}/templates/haproxy.cfg.j2"
+    dest: /etc/haproxy/haproxy.cfg
+    owner: root
+    group: root
+    mode: '0644'
+    backup: true
+  notify: restart haproxy
+
+- name: Configure SELinux for HAProxy to bind non-standard ports
+  seboolean:
+    name: haproxy_connect_any
+    state: true
+    persistent: true
+
+- name: Ensure haproxy is enabled and started
+  systemd:
+    name: haproxy
+    enabled: true
+    state: started
+
+- name: Open HAProxy ports in firewall
+  firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+  loop:
+    - 6443/tcp
+    - 22623/tcp
+    - 80/tcp
+    - 443/tcp
+    - 9000/tcp
+  notify: reload firewall

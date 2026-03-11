@@ -1,0 +1,25 @@
+# Managed by Ansible - do not edit manually
+# Chrony NTP server for OCP cluster nodes
+
+# Upstream NTP servers
+{% for ntp in ntp_servers %}
+server {{ ntp }} iburst
+{% endfor %}
+
+# Record the rate at which the system clock gains/losses time
+driftfile /var/lib/chrony/drift
+
+# Allow the system clock to be stepped in the first three updates
+makestep 1.0 3
+
+# Enable kernel synchronization of the real-time clock (RTC)
+rtcsync
+
+# Allow NTP client access from the cluster network
+allow {{ libvirt_network.cidr }}
+
+# Serve time even if not synchronized to a time source
+local stratum 10
+
+# Specify directory for log files
+logdir /var/log/chrony

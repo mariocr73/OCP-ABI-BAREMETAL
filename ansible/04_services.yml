@@ -1,0 +1,30 @@
+---
+# ===========================================================
+# Phase 4: Configure bastion-sno services (DNS, DHCP, HAProxy)
+# ===========================================================
+- name: Configure bastion-sno services
+  hosts: bastion
+  become: true
+  tags: [services]
+
+  pre_tasks:
+    - name: Install firewalld
+      dnf:
+        name:
+          - firewalld
+          - python3-firewall
+        state: present
+
+    - name: Ensure firewalld is enabled and started
+      systemd:
+        name: firewalld
+        enabled: true
+        state: started
+
+  roles:
+    - role: ntp
+      tags: [ntp, chrony]
+    - role: dns
+      tags: [dns, dnsmasq]
+    - role: haproxy
+      tags: [haproxy]

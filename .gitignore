@@ -1,0 +1,40 @@
+# Secrets
+pull-secret*
+*.token
+.env
+*.htpasswd
+
+# TLS certificates and keys
+*.pem
+*.key
+*.crt
+*.cert
+
+# VM base images and ISOs
+*.qcow2
+*.iso
+
+# Output (kubeconfig, install state, auth)
+output/
+
+# Claude Code
+.claude/
+CLAUDE.md
+
+# Ansible
+*.retry
+
+# Python
+*.pyc
+__pycache__/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+
+# OS
+.DS_Store
+*.swp
+*.swo
+*~

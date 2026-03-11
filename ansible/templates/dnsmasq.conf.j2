@@ -1,0 +1,115 @@
+# ===========================================================
+# dnsmasq configuration for OCP {{ cluster_name }}.{{ base_domain }}
+# SNO + Worker - IPI Baremetal
+# Managed by Ansible - do not edit manually
+# ===========================================================
+
+# ---- General settings ----
+strict-order
+bind-dynamic
+bogus-priv
+domain-needed
+expand-hosts
+no-resolv
+
+# ---- Listen interface ----
+interface={{ bastion.nic }}
+listen-address={{ bastion.ip }}
+listen-address=127.0.0.1
+
+# ---- Domain ----
+domain={{ cluster_name }}.{{ base_domain }}
+local=/{{ cluster_name }}.{{ base_domain }}/
+
+# ===========================================================
+# DNS SECTION
+# ===========================================================
+
+# ---- API VIP (api and api-int) ----
+address=/api.{{ cluster_name }}.{{ base_domain }}/{{ api_vip }}
+address=/api-int.{{ cluster_name }}.{{ base_domain }}/{{ api_vip }}
+
+# ---- Ingress VIP (wildcard *.apps) ----
+address=/.apps.{{ cluster_name }}.{{ base_domain }}/{{ ingress_vip }}
+
+# ---- Master nodes ----
+{% for master in masters %}
+address=/{{ master.name }}.{{ cluster_name }}.{{ base_domain }}/{{ master.ip }}
+{% endfor %}
+
+# ---- Worker nodes ----
+{% for worker in workers | default([]) %}
+address=/{{ worker.name }}.{{ cluster_name }}.{{ base_domain }}/{{ worker.ip }}
+{% endfor %}
+
+# ---- Bastion ----
+address=/{{ bastion.host }}.{{ cluster_name }}.{{ base_domain }}/{{ bastion.ip }}
+
+# ---- Etcd SRV records ----
+{% for master in masters %}
+srv-host=_etcd-server-ssl._tcp.{{ cluster_name }}.{{ base_domain }},{{ master.name }}.{{ cluster_name }}.{{ base_domain }},2380,0,10
+{% endfor %}
+
+# ---- Reverse DNS (PTR records) ----
+{% set octets = libvirt_network.gw.split('.') %}
+{% set reverse_zone = octets[2] ~ '.' ~ octets[1] ~ '.' ~ octets[0] %}
+
+{% for master in masters %}
+{% set last_octet = master.ip.split('.')[-1] %}
+ptr-record={{ last_octet }}.{{ reverse_zone }}.in-addr.arpa,{{ master.name }}.{{ cluster_name }}.{{ base_domain }}
+{% endfor %}
+
+{% for worker in workers | default([]) %}
+{% set last_octet = worker.ip.split('.')[-1] %}
+ptr-record={{ last_octet }}.{{ reverse_zone }}.in-addr.arpa,{{ worker.name }}.{{ cluster_name }}.{{ base_domain }}
+{% endfor %}
+
+# API VIP PTR
+{% set api_last = api_vip.split('.')[-1] %}
+ptr-record={{ api_last }}.{{ reverse_zone }}.in-addr.arpa,api.{{ cluster_name }}.{{ base_domain }}
+
+# Ingress VIP PTR
+{% set ingress_last = ingress_vip.split('.')[-1] %}
+ptr-record={{ ingress_last }}.{{ reverse_zone }}.in-addr.arpa,apps.{{ cluster_name }}.{{ base_domain }}
+
+# Bastion PTR
+{% set bastion_last = bastion.ip.split('.')[-1] %}
+ptr-record={{ bastion_last }}.{{ reverse_zone }}.in-addr.arpa,{{ bastion.host }}.{{ cluster_name }}.{{ base_domain }}
+
+# ---- Upstream DNS servers ----
+{% for upstream in upstream_dns | default(['8.8.8.8', '8.8.4.4']) %}
+server={{ upstream }}
+{% endfor %}
+
+# ===========================================================
+# DHCP SECTION
+# ===========================================================
+
+# ---- DHCP range for unknown hosts ----
+{% set net_prefix = libvirt_network.cidr.split('.')[0:3] | join('.') %}
+dhcp-range={{ net_prefix }}.200,{{ net_prefix }}.250,24h
+
+# ---- DHCP Option 3: Default gateway ----
+dhcp-option=3,{{ libvirt_network.gw }}
+
+# ---- DHCP Option 6: DNS server ----
+dhcp-option=6,{{ bastion.dns }}
+
+# ---- DHCP Option 42: NTP server ----
+dhcp-option=42,{{ bastion.ip }}
+
+# ---- DHCP reservations (masters) ----
+{% for master in masters %}
+dhcp-host={{ master.mac }},{{ master.ip }},{{ master.name }},infinite
+{% endfor %}
+
+# ---- DHCP reservations (workers) ----
+{% for worker in workers | default([]) %}
+dhcp-host={{ worker.mac }},{{ worker.ip }},{{ worker.name }},infinite
+{% endfor %}
+
+# ===========================================================
+# LOGGING
+# ===========================================================
+log-queries
+log-dhcp

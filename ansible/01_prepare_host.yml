@@ -1,0 +1,37 @@
+---
+# ===========================================================
+# Phase 1: Prepare Fedora hypervisor
+# Installs KVM, libvirt, podman, and creates the sno-net network
+# ===========================================================
+- name: Prepare hypervisor for SNO IPI Baremetal
+  hosts: hypervisor
+  become: true
+  tags: [prepare]
+
+  tasks:
+    - name: Install virtualization packages
+      dnf:
+        name:
+          - "@virtualization"
+          - virt-install
+          - virt-manager
+          - libguestfs-tools
+          - podman
+          - httpd-tools
+          - jq
+        state: present
+
+    - name: Ensure libvirtd is enabled and started
+      systemd:
+        name: libvirtd
+        enabled: true
+        state: started
+
+    - name: Ensure virtlogd socket is enabled and started
+      systemd:
+        name: virtlogd.socket
+        enabled: true
+        state: started
+
+  roles:
+    - role: libvirt

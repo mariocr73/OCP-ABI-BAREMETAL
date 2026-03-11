@@ -1,0 +1,36 @@
+---
+# Create a single empty VM for IPI Baremetal installation
+# Called with loop_var: node
+- name: "Check if VM {{ node.name }} exists"
+  command: virsh dominfo {{ node.name }}
+  register: vm_check
+  failed_when: false
+  changed_when: false
+
+- name: "Create disk for {{ node.name }}"
+  command: >
+    qemu-img create -f qcow2
+    {{ iso_dir }}/{{ node.name }}.qcow2 {{ node.disk_gb }}G
+  when: vm_check.rc != 0
+
+- name: "Create VM {{ node.name }}"
+  command: >
+    virt-install
+    --name {{ node.name }}
+    --vcpus {{ node.cpu }}
+    --memory {{ node.ram_gb * 1024 }}
+    --disk path={{ iso_dir }}/{{ node.name }}.qcow2,format=qcow2
+    --os-variant rhel9-unknown
+    --network network={{ libvirt_network.name }},mac={{ node.mac }}
+    --graphics vnc,listen=0.0.0.0
+    --noautoconsole
+    --boot hd,cdrom
+    --cdrom ""
+    --install no_install=yes
+  when: vm_check.rc != 0
+
+- name: "Ensure {{ node.name }} is shut off"
+  command: virsh destroy {{ node.name }}
+  failed_when: false
+  changed_when: false
+  when: vm_check.rc != 0

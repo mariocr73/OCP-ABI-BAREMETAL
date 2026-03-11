@@ -1,0 +1,19 @@
+---
+# ===========================================================
+# OCP 4.20 SNO + Worker - IPI Baremetal - Full Deployment
+# ===========================================================
+# Usage:
+#   ansible-playbook -i ansible/inventory/hosts.ini ansible/site.yml
+#
+# Or run individual phases:
+#   ansible-playbook -i ansible/inventory/hosts.ini ansible/01_prepare_host.yml
+#   ansible-playbook -i ansible/inventory/hosts.ini ansible/02_sushy.yml
+#   ...
+# ===========================================================
+
+- import_playbook: 01_prepare_host.yml
+- import_playbook: 02_sushy.yml
+- import_playbook: 03_bastion.yml
+- import_playbook: 04_services.yml
+- import_playbook: 05_create_vms.yml
+- import_playbook: 06_generate_install_config.yml

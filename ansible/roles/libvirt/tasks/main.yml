@@ -1,0 +1,60 @@
+---
+# Create the sno-net libvirt network (NAT)
+- name: Check if libvirt network exists
+  command: virsh net-info {{ libvirt_network.name }}
+  register: net_check
+  failed_when: false
+  changed_when: false
+
+- name: Create network XML from template
+  template:
+    src: sno-net.xml.j2
+    dest: /tmp/{{ libvirt_network.name }}.xml
+    mode: '0644'
+  when: net_check.rc != 0
+
+- name: Define libvirt network
+  command: virsh net-define /tmp/{{ libvirt_network.name }}.xml
+  when: net_check.rc != 0
+
+- name: Start libvirt network
+  command: virsh net-start {{ libvirt_network.name }}
+  when: net_check.rc != 0
+
+- name: Autostart libvirt network
+  command: virsh net-autostart {{ libvirt_network.name }}
+  when: net_check.rc != 0
+
+- name: Clean up temporary network XML
+  file:
+    path: /tmp/{{ libvirt_network.name }}.xml
+    state: absent
+
+# Ensure storage pool exists
+- name: Check if storage pool exists
+  command: virsh pool-info {{ libvirt_pool.name }}
+  register: pool_check
+  failed_when: false
+  changed_when: false
+
+- name: Create storage pool directory
+  file:
+    path: "{{ libvirt_pool.path }}"
+    state: directory
+    mode: '0755'
+  when: pool_check.rc != 0
+  become: true
+
+- name: Define storage pool
+  command: >
+    virsh pool-define-as {{ libvirt_pool.name }} dir
+    --target {{ libvirt_pool.path }}
+  when: pool_check.rc != 0
+
+- name: Start storage pool
+  command: virsh pool-start {{ libvirt_pool.name }}
+  when: pool_check.rc != 0
+
+- name: Autostart storage pool
+  command: virsh pool-autostart {{ libvirt_pool.name }}
+  when: pool_check.rc != 0

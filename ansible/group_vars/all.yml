@@ -1,0 +1,114 @@
+---
+# ===========================================================
+# OCP 4.20 SNO + Worker - IPI Baremetal with sushy-emulator
+# ===========================================================
+# Sensitive/local values are read from files or environment variables.
+# Override via extra-vars or env vars (see comments below).
+# Secrets are NEVER stored in this repository.
+# ===========================================================
+
+# ----- Cluster identity -----
+ocp_version: "4.20"
+cluster_name: "sno"
+base_domain: "local.lab"
+
+# ----- API/Ingress entry point -----
+# With platform: none (Agent-based Installer), there are NO VIPs.
+# HAProxy on bastion handles all API and Ingress traffic.
+api_vip: "192.168.123.5"
+ingress_vip: "192.168.123.5"
+
+# ----- NTP -----
+ntp_servers:
+  - "time.cloudflare.com"
+  - "pool.ntp.org"
+
+# ----- Hypervisor (Fedora host) -----
+hypervisor_ip: "192.168.123.1"
+
+# ----- Bastion / Utility VM -----
+bastion:
+  host: "bastion-sno"
+  ip: "192.168.123.5"
+  nic: "eth0"
+  gw: "192.168.123.1"
+  dns: "192.168.123.5"
+
+# Bastion VM provisioning
+bastion_create_vm: true
+bastion_vm:
+  cpu: 2
+  ram_mb: 4096
+  disk_gb: 50
+  os_variant: "rhel9-unknown"
+  # Pass via extra-vars: -e bastion_base_image=/path/to/rhel9.qcow2
+  base_image: "{{ bastion_base_image | default(lookup('env', 'BASTION_BASE_IMAGE')) }}"
+
+# ----- Libvirt network -----
+libvirt_network:
+  name: "sno-net"
+  bridge: "virbr-sno"
+  cidr: "192.168.123.0/24"
+  prefix: 24
+  gw: "192.168.123.1"
+
+# ----- Storage -----
+iso_dir: "/var/lib/libvirt/images"
+libvirt_pool:
+  name: "images"
+  path: "/var/lib/libvirt/images"
+
+# ----- Master nodes (SNO = single control-plane) -----
+masters:
+  - { name: "sno-master", mac: "52:54:00:cc:dd:01", ip: "192.168.123.101", cpu: 8, ram_gb: 16, disk_gb: 120 }
+
+# ----- Worker nodes -----
+workers:
+  - { name: "sno-worker", mac: "52:54:00:cc:dd:11", ip: "192.168.123.111", cpu: 4, ram_gb: 8, disk_gb: 120 }
+
+# ----- All OCP nodes (masters + workers for templates) -----
+# Used by templates that need to iterate over all cluster nodes
+all_nodes: "{{ masters + workers }}"
+
+# ----- SSH -----
+# Pass via extra-vars: -e ssh_pubkey_file=~/.ssh/ed25519.pub
+ssh_pubkey_file: "{{ lookup('env', 'SSH_PUBKEY_FILE') | default('~/.ssh/ed25519.pub', true) }}"
+ssh_pubkey: "{{ lookup('file', ssh_pubkey_file) }}"
+
+# ----- Secrets (file paths - NEVER commit these files) -----
+# Pass via extra-vars: -e pull_secret_file=~/Downloads/pull-secret
+pull_secret_file: "{{ lookup('env', 'PULL_SECRET_FILE') | default('~/Downloads/pull-secret', true) }}"
+
+# ----- Sushy emulator (BMC) -----
+# Runs on the Fedora hypervisor, NOT on the bastion VM
+sushy:
+  port: 8000
+  listen_ip: "0.0.0.0"
+  user: "{{ lookup('env', 'SUSHY_USER') | default('admin', true) }}"
+  password: "{{ lookup('env', 'SUSHY_PASSWORD') | default('changeme', true) }}"
+  cert_dir: "/etc/sushy"
+  libvirt_uri: "qemu:///system"
+  container_image: "quay.io/metal3-io/sushy-tools:latest"
+
+# ----- IPI Baremetal installer -----
+install_config:
+  provisioning_network: "Disabled"
+  cluster_network_cidr: "10.128.0.0/14"
+  cluster_network_prefix: 23
+  service_network_cidr: "172.30.0.0/16"
+  network_type: "OVNKubernetes"
+
+# ----- HAProxy ports -----
+haproxy_backend_port:
+  api: 6443
+  ignition: 22623
+  ingress_http: 80
+  ingress_https: 443
+
+# ----- DNS -----
+upstream_dns:
+  - "8.8.8.8"
+  - "8.8.4.4"
+
+# ----- Kubeconfig output -----
+kubeconfig_dir: "{{ playbook_dir }}/../output"

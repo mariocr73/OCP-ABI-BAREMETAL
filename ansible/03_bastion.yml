@@ -1,0 +1,10 @@
+---
+# ===========================================================
+# Phase 3: Create and configure bastion-sno VM
+# ===========================================================
+- name: Create bastion-sno VM
+  hosts: hypervisor
+  tags: [bastion]
+
+  roles:
+    - role: bastion

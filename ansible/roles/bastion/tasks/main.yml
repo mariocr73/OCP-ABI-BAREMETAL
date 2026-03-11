@@ -1,0 +1,80 @@
+---
+# Create bastion-sno VM from RHEL qcow2 base image
+# Uses virt-customize to inject static network, SSH key, and hostname
+- name: Check if bastion VM exists
+  command: virsh dominfo {{ bastion.host }}
+  register: bastion_check
+  failed_when: false
+  changed_when: false
+
+- name: Copy base image for bastion
+  copy:
+    src: "{{ bastion_vm.base_image }}"
+    dest: "{{ iso_dir }}/{{ bastion.host }}.qcow2"
+    remote_src: true
+    force: false
+  become: true
+  when: bastion_check.rc != 0 and bastion_create_vm
+
+- name: Resize bastion disk
+  command: qemu-img resize {{ iso_dir }}/{{ bastion.host }}.qcow2 {{ bastion_vm.disk_gb }}G
+  become: true
+  when: bastion_check.rc != 0 and bastion_create_vm
+
+- name: Resolve SSH pubkey file path
+  set_fact:
+    ssh_pubkey_file_abs: "{{ ssh_pubkey_file | expanduser }}"
+  when: bastion_check.rc != 0 and bastion_create_vm
+
+- name: Render NM connection file for bastion
+  template:
+    src: nmconnection.j2
+    dest: /tmp/{{ bastion.nic }}.nmconnection
+    mode: '0600'
+  when: bastion_check.rc != 0 and bastion_create_vm
+
+- name: Customize bastion image (hostname, SSH key, static IP)
+  command: >
+    virt-customize -a {{ iso_dir }}/{{ bastion.host }}.qcow2
+    --hostname {{ bastion.host }}.{{ cluster_name }}.{{ base_domain }}
+    --ssh-inject root:file:{{ ssh_pubkey_file_abs }}
+    --copy-in /tmp/{{ bastion.nic }}.nmconnection:/etc/NetworkManager/system-connections/
+    --run-command 'chown root:root /etc/NetworkManager/system-connections/{{ bastion.nic }}.nmconnection'
+    --chmod 0600:/etc/NetworkManager/system-connections/{{ bastion.nic }}.nmconnection
+    --run-command 'rm -f /etc/sysconfig/network-scripts/ifcfg-* /etc/NetworkManager/system-connections/default_connection.nmconnection 2>/dev/null; true'
+    --run-command 'systemctl disable cloud-init cloud-init-local cloud-config cloud-final 2>/dev/null; true'
+    --run-command 'touch /etc/cloud/cloud-init.disabled'
+    --selinux-relabel
+  environment:
+    LIBGUESTFS_BACKEND: direct
+  become: true
+  when: bastion_check.rc != 0 and bastion_create_vm
+
+- name: Clean up temporary NM connection file
+  file:
+    path: /tmp/{{ bastion.nic }}.nmconnection
+    state: absent
+  when: bastion_check.rc != 0 and bastion_create_vm
+
+- name: Create bastion VM
+  command: >
+    virt-install
+    --name {{ bastion.host }}
+    --vcpus {{ bastion_vm.cpu }}
+    --memory {{ bastion_vm.ram_mb }}
+    --disk path={{ iso_dir }}/{{ bastion.host }}.qcow2,format=qcow2
+    --os-variant {{ bastion_vm.os_variant }}
+    --network network={{ libvirt_network.name }}
+    --graphics vnc,listen=0.0.0.0
+    --noautoconsole
+    --import
+  become: true
+  when: bastion_check.rc != 0 and bastion_create_vm
+
+- name: Wait for bastion VM to be reachable
+  wait_for:
+    host: "{{ bastion.ip }}"
+    port: 22
+    timeout: 300
+    state: started
+  when: bastion_check.rc != 0 and bastion_create_vm

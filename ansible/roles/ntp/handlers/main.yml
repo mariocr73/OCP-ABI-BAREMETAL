@@ -1,0 +1,8 @@
+---
+- name: restart chronyd
+  systemd:
+    name: chronyd
+    state: restarted
+
+- name: reload firewall
+  command: firewall-cmd --reload

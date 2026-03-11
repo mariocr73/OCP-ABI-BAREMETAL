@@ -1,0 +1,82 @@
+---
+# Setup sushy-emulator (Redfish BMC emulator) on the Fedora hypervisor
+# Runs as a Podman container with access to local libvirt
+
+- name: Install required packages
+  dnf:
+    name:
+      - podman
+      - httpd-tools
+    state: present
+  become: true
+
+- name: Create sushy config directory
+  file:
+    path: "{{ sushy.cert_dir }}"
+    state: directory
+    mode: '0755'
+  become: true
+
+- name: Generate self-signed TLS certificate
+  command: >
+    openssl req -x509 -newkey rsa:2048 -nodes
+    -keyout {{ sushy.cert_dir }}/key.pem
+    -out {{ sushy.cert_dir }}/cert.pem
+    -days 1095
+    -subj "/CN={{ inventory_hostname }}"
+    -addext "subjectAltName = IP:{{ hypervisor_ip }}"
+  args:
+    creates: "{{ sushy.cert_dir }}/cert.pem"
+  become: true
+
+- name: Create htpasswd file for sushy authentication
+  command: htpasswd -c -b -B {{ sushy.cert_dir }}/sushy.htpasswd {{ sushy.user }} {{ sushy.password }}
+  args:
+    creates: "{{ sushy.cert_dir }}/sushy.htpasswd"
+  become: true
+
+- name: Deploy sushy configuration file
+  template:
+    src: sushy.conf.j2
+    dest: "{{ sushy.cert_dir }}/sushy.conf"
+    mode: '0644'
+  become: true
+  register: sushy_config
+
+- name: Stop existing sushy-emulator container
+  command: podman rm -f sushy-emulator
+  failed_when: false
+  changed_when: true
+  become: true
+  when: sushy_config.changed
+
+- name: Start sushy-emulator container
+  command: >
+    podman run -d
+    --name sushy-emulator
+    --net host
+    --privileged
+    --security-opt label=disable
+    -v {{ sushy.cert_dir }}:{{ sushy.cert_dir }}
+    -v /var/run/libvirt:/var/run/libvirt
+    {{ sushy.container_image }}
+    sushy-emulator --config {{ sushy.cert_dir }}/sushy.conf
+  become: true
+  register: sushy_start
+  failed_when: sushy_start.rc != 0
+
+- name: Wait for sushy-emulator to be ready
+  uri:
+    url: "https://{{ hypervisor_ip }}:{{ sushy.port }}/redfish/v1/"
+    user: "{{ sushy.user }}"
+    password: "{{ sushy.password }}"
+    validate_certs: false
+    status_code: 200
+  register: sushy_health
+  retries: 10
+  delay: 3
+  until: sushy_health.status == 200
+
+- name: Display sushy-emulator status
+  debug:
+    msg: "sushy-emulator is running at https://{{ hypervisor_ip }}:{{ sushy.port }}/redfish/v1/"

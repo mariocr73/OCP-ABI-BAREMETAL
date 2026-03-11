@@ -1,0 +1,22 @@
+---
+# ===========================================================
+# Phase 5: Create empty OCP node VMs
+# VMs are created without OS - IPI will boot them via Redfish
+# ===========================================================
+- name: Create OCP node VMs for IPI Baremetal
+  hosts: hypervisor
+  become: true
+  tags: [vms]
+
+  tasks:
+    - name: Create master VMs
+      include_tasks: tasks/create_vm.yml
+      loop: "{{ masters }}"
+      loop_control:
+        loop_var: node
+
+    - name: Create worker VMs
+      include_tasks: tasks/create_vm.yml
+      loop: "{{ workers | default([]) }}"
+      loop_control:
+        loop_var: node

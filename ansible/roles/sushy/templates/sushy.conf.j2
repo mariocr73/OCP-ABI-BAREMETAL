@@ -1,0 +1,18 @@
+# --- Sushy Emulator Configuration ---
+# Managed by Ansible - do not edit manually
+
+# Listen on all interfaces
+SUSHY_EMULATOR_LISTEN_IP = u'{{ sushy.listen_ip }}'
+
+# Sushy port
+SUSHY_EMULATOR_LISTEN_PORT = {{ sushy.port }}
+
+# --- Authentication ---
+SUSHY_EMULATOR_AUTH_FILE = u'{{ sushy.cert_dir }}/sushy.htpasswd'
+
+# --- Libvirt backend ---
+SUSHY_EMULATOR_LIBVIRT_URI = u'{{ sushy.libvirt_uri }}'
+
+# --- TLS ---
+SUSHY_EMULATOR_SSL_KEY = u'{{ sushy.cert_dir }}/key.pem'
+SUSHY_EMULATOR_SSL_CERT = u'{{ sushy.cert_dir }}/cert.pem'

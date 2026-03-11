@@ -1,0 +1,11 @@
+---
+# ===========================================================
+# Phase 2: Deploy sushy-emulator (Redfish BMC emulator)
+# Runs on the Fedora hypervisor as a Podman container
+# ===========================================================
+- name: Deploy sushy-emulator on hypervisor
+  hosts: hypervisor
+  tags: [sushy]
+
+  roles:
+    - role: sushy

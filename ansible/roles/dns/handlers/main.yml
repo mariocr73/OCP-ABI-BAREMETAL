@@ -1,0 +1,8 @@
+---
+- name: restart dnsmasq
+  systemd:
+    name: dnsmasq
+    state: restarted
+
+- name: reload firewall
+  command: firewall-cmd --reload

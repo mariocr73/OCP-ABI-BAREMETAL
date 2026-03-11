@@ -1,0 +1,28 @@
+#!/bin/bash
+# Create OCP node VMs for IPI Baremetal installation
+# These VMs are created empty (no OS) with a CD drive for virtual media boot
+# Managed by Ansible - do not edit manually
+
+set -u
+
+{% for node in masters + (workers | default([])) %}
+echo "Creating VM: {{ node.name }}..."
+sudo virt-install \
+  --name {{ node.name }} \
+  --vcpus {{ node.cpu }} \
+  --memory {{ (node.ram_gb * 1024) }} \
+  --disk path={{ iso_dir }}/{{ node.name }}.qcow2,size={{ node.disk_gb }},format=qcow2 \
+  --cdrom "" \
+  --os-variant rhel9-unknown \
+  --network network={{ libvirt_network.name }},mac={{ node.mac }} \
+  --graphics vnc,listen=0.0.0.0 \
+  --noautoconsole \
+  --boot hd,cdrom \
+  --install no_install=yes
+
+# Ensure VM is off (created but not running)
+sudo virsh destroy {{ node.name }} 2>/dev/null || true
+echo "  VM {{ node.name }} created successfully."
+
+{% endfor %}
+echo "All VMs created. Use redfish-query.sh to get System IDs."
