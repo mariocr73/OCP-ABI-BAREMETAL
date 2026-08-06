@@ -33,6 +33,10 @@ __pycache__/
 *.tfstate
 *.tfstate.backup
 
+# Internal docs and operational guides (contain environment-specific data)
+docs/
+compact/
+
 # OS
 .DS_Store
 *.swp

@@ -1,6 +1,6 @@
 # ===========================================================
 # dnsmasq configuration for OCP {{ cluster_name }}.{{ base_domain }}
-# SNO + Worker - IPI Baremetal
+# Compact Cluster (3 schedulable masters) - platform: baremetal
 # Managed by Ansible - do not edit manually
 # ===========================================================
 
@@ -26,6 +26,7 @@ local=/{{ cluster_name }}.{{ base_domain }}/
 # ===========================================================
 
 # ---- API VIP (api and api-int) ----
+# With platform: baremetal, keepalived manages these VIPs on the masters
 address=/api.{{ cluster_name }}.{{ base_domain }}/{{ api_vip }}
 address=/api-int.{{ cluster_name }}.{{ base_domain }}/{{ api_vip }}
 

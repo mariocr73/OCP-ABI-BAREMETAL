@@ -2,7 +2,7 @@
 # ===========================================================
 # Phase 6: Generate install-config.yaml + agent-config.yaml
 # Queries sushy-emulator for System IDs and renders templates
-# Agent-based Installer for SNO + Worker
+# Agent-based Installer - Compact Cluster (platform: baremetal)
 # ===========================================================
 - name: Generate install-config.yaml and agent-config.yaml
   hosts: hypervisor
@@ -14,32 +14,32 @@
         pull_secret: "{{ lookup('file', pull_secret_file) }}"
 
     - name: Query Redfish for all system IDs
-      uri:
-        url: "https://{{ hypervisor_ip }}:{{ sushy.port }}/redfish/v1/Systems/"
-        user: "{{ sushy.user }}"
-        password: "{{ sushy.password }}"
-        validate_certs: false
-        return_content: true
-      register: redfish_systems
+      command: >
+        curl -sk -u {{ sushy.user }}:{{ sushy.password }}
+        https://{{ hypervisor_ip }}:{{ sushy.port }}/redfish/v1/Systems/
+      register: redfish_systems_raw
+      changed_when: false
+
+    - name: Parse Redfish systems response
+      set_fact:
+        redfish_members: "{{ (redfish_systems_raw.stdout | from_json).Members }}"
 
     - name: Query each Redfish system for VM name
-      uri:
-        url: "https://{{ hypervisor_ip }}:{{ sushy.port }}{{ item['@odata.id'] }}"
-        user: "{{ sushy.user }}"
-        password: "{{ sushy.password }}"
-        validate_certs: false
-        return_content: true
-      register: redfish_details
-      loop: "{{ (redfish_systems.content | from_json).Members }}"
+      command: >
+        curl -sk -u {{ sushy.user }}:{{ sushy.password }}
+        https://{{ hypervisor_ip }}:{{ sushy.port }}{{ item['@odata.id'] }}
+      register: redfish_details_raw
+      loop: "{{ redfish_members }}"
       loop_control:
         label: "{{ item['@odata.id'] }}"
+      changed_when: false
 
     - name: Build VM name to System ID mapping
       set_fact:
-        vm_system_ids: "{{ vm_system_ids | default({}) | combine({(item.json.Name): (item.json.Id)}) }}"
-      loop: "{{ redfish_details.results }}"
+        vm_system_ids: "{{ vm_system_ids | default({}) | combine({((item.stdout | from_json).Name): ((item.stdout | from_json).Id)}) }}"
+      loop: "{{ redfish_details_raw.results }}"
       loop_control:
-        label: "{{ item.json.Name }}"
+        label: "{{ (item.stdout | from_json).Name }}"
 
     - name: Display VM to System ID mapping
       debug:

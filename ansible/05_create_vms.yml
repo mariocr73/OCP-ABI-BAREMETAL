@@ -1,9 +1,9 @@
 ---
 # ===========================================================
 # Phase 5: Create empty OCP node VMs
-# VMs are created without OS - IPI will boot them via Redfish
+# VMs are created without OS - Agent-based Installer boots via Redfish
 # ===========================================================
-- name: Create OCP node VMs for IPI Baremetal
+- name: Create OCP node VMs for Agent-based Installer
   hosts: hypervisor
   become: true
   tags: [vms]

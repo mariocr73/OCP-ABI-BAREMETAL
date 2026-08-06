@@ -1,6 +1,6 @@
 #!/bin/bash
 # ===========================================================
-# Graceful OCP Cluster Shutdown (SNO + Worker)
+# Graceful OCP Cluster Shutdown (Compact Cluster - 3 masters)
 # ===========================================================
 # Based on Red Hat documentation:
 #   https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/backup_and_restore/graceful-shutdown-cluster
@@ -13,10 +13,10 @@
 set -uo pipefail
 
 BASTION="bastion-sno"
-OCP_NODES=("sno-master" "sno-worker")
+OCP_NODES=("sno-master-0" "sno-master-1" "sno-master-2")
 
 echo "============================================="
-echo "  OCP SNO + Worker - Graceful Shutdown"
+echo "  OCP Compact Cluster - Graceful Shutdown"
 echo "============================================="
 
 # ---- Check authentication ----

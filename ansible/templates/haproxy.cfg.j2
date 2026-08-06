@@ -1,7 +1,11 @@
 # ===========================================================
 # HAProxy configuration for OCP {{ cluster_name }}.{{ base_domain }}
-# SNO + Worker - IPI Baremetal
+# Compact Cluster (3 schedulable masters) - platform: baremetal
 # Managed by Ansible - do not edit manually
+#
+# NOTE: With platform: baremetal, keepalived manages VIPs on the
+# masters. HAProxy on bastion provides external access from the
+# hypervisor/host network and serves as backup during installation.
 # ===========================================================
 
 global
@@ -75,7 +79,6 @@ backend ignition_backend
 
 # ===========================================================
 # HTTP Ingress - port {{ haproxy_backend_port.ingress_http }}
-# Backends: all nodes where router pods can run
 # ===========================================================
 frontend ingress_http_frontend
     bind *:{{ haproxy_backend_port.ingress_http }}
@@ -86,11 +89,8 @@ backend ingress_http_backend
     option  log-health-checks
     default-server inter 10s fall 2 rise 3
     balance roundrobin
-{% for master in masters %}
-    server {{ master.name }} {{ master.ip }}:{{ haproxy_backend_port.ingress_http }} check port 1936
-{% endfor %}
-{% for worker in workers | default([]) %}
-    server {{ worker.name }} {{ worker.ip }}:{{ haproxy_backend_port.ingress_http }} check port 1936
+{% for node in masters + (workers | default([])) %}
+    server {{ node.name }} {{ node.ip }}:{{ haproxy_backend_port.ingress_http }} check port 1936
 {% endfor %}
 
 # ===========================================================
@@ -105,9 +105,6 @@ backend ingress_https_backend
     option  log-health-checks
     default-server inter 10s fall 2 rise 3
     balance roundrobin
-{% for master in masters %}
-    server {{ master.name }} {{ master.ip }}:{{ haproxy_backend_port.ingress_https }} check port 1936
-{% endfor %}
-{% for worker in workers | default([]) %}
-    server {{ worker.name }} {{ worker.ip }}:{{ haproxy_backend_port.ingress_https }} check port 1936
+{% for node in masters + (workers | default([])) %}
+    server {{ node.name }} {{ node.ip }}:{{ haproxy_backend_port.ingress_https }} check port 1936
 {% endfor %}

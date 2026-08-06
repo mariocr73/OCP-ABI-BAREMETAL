@@ -1,6 +1,7 @@
 ---
 # ===========================================================
-# OCP 4.20 SNO + Worker - IPI Baremetal with sushy-emulator
+# OCP 4.20 Compact Cluster (3 schedulable masters)
+# Agent-based Installer with platform: baremetal
 # ===========================================================
 # Sensitive/local values are read from files or environment variables.
 # Override via extra-vars or env vars (see comments below).
@@ -12,11 +13,11 @@ ocp_version: "4.20"
 cluster_name: "sno"
 base_domain: "local.lab"
 
-# ----- API/Ingress entry point -----
-# With platform: none (Agent-based Installer), there are NO VIPs.
-# HAProxy on bastion handles all API and Ingress traffic.
-api_vip: "192.168.123.5"
-ingress_vip: "192.168.123.5"
+# ----- API/Ingress VIPs (managed by keepalived on the nodes) -----
+# With platform: baremetal, the cluster manages VIPs via keepalived.
+# These float between the 3 masters.
+api_vip: "192.168.123.10"
+ingress_vip: "192.168.123.11"
 
 # ----- NTP -----
 ntp_servers:
@@ -58,13 +59,14 @@ libvirt_pool:
   name: "images"
   path: "/var/lib/libvirt/images"
 
-# ----- Master nodes (SNO = single control-plane) -----
+# ----- Master nodes (Compact = 3 schedulable masters) -----
 masters:
-  - { name: "sno-master", mac: "52:54:00:cc:dd:01", ip: "192.168.123.101", cpu: 8, ram_gb: 16, disk_gb: 120 }
+  - { name: "sno-master-0", mac: "52:54:00:cc:dd:01", ip: "192.168.123.101", cpu: 8, ram_gb: 16, disk_gb: 120 }
+  - { name: "sno-master-1", mac: "52:54:00:cc:dd:02", ip: "192.168.123.102", cpu: 8, ram_gb: 16, disk_gb: 120 }
+  - { name: "sno-master-2", mac: "52:54:00:cc:dd:03", ip: "192.168.123.103", cpu: 8, ram_gb: 16, disk_gb: 120 }
 
-# ----- Worker nodes -----
-workers:
-  - { name: "sno-worker", mac: "52:54:00:cc:dd:11", ip: "192.168.123.111", cpu: 4, ram_gb: 8, disk_gb: 120 }
+# ----- Worker nodes (none for compact cluster) -----
+workers: []
 
 # ----- All OCP nodes (masters + workers for templates) -----
 # Used by templates that need to iterate over all cluster nodes
@@ -90,7 +92,7 @@ sushy:
   libvirt_uri: "qemu:///system"
   container_image: "quay.io/metal3-io/sushy-tools:latest"
 
-# ----- IPI Baremetal installer -----
+# ----- Baremetal platform installer -----
 install_config:
   provisioning_network: "Disabled"
   cluster_network_cidr: "10.128.0.0/14"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # ===========================================================
-# OCP 4.20 SNO + Worker - Cleanup Script
+# OCP 4.20 Compact Cluster - Cleanup Script
 # Destroys OCP node VMs. Use --all to also remove bastion,
 # network, sushy-emulator, and storage pool.
 # ===========================================================
@@ -8,8 +8,8 @@
 set -u
 
 BASTION="bastion-sno"
-MASTERS=("sno-master")
-WORKERS=("sno-worker")
+MASTERS=("sno-master-0" "sno-master-1" "sno-master-2")
+WORKERS=()
 ALL_NODES=("${MASTERS[@]}" "${WORKERS[@]}")
 NETWORK="sno-net"
 POOL="images"
@@ -27,7 +27,7 @@ if [ "${1:-}" = "--all" ]; then
 fi
 
 echo "========================================"
-echo " OCP SNO + Worker - Cleanup"
+echo " OCP Compact Cluster - Cleanup"
 echo "========================================"
 
 # Destroy OCP node VMs

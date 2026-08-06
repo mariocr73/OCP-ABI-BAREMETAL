@@ -1,6 +1,6 @@
 #!/bin/bash
 # ===========================================================
-# Graceful OCP Cluster Startup (SNO + Worker)
+# Graceful OCP Cluster Startup (Compact Cluster - 3 masters)
 # ===========================================================
 # Based on Red Hat documentation:
 #   https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/backup_and_restore/graceful-restart-cluster
@@ -15,12 +15,12 @@ set -uo pipefail
 BASTION="bastion-sno"
 BASTION_IP="192.168.123.5"
 LIBVIRT_NETWORK="sno-net"
-OCP_NODES=("sno-master" "sno-worker")
+OCP_NODES=("sno-master-0" "sno-master-1" "sno-master-2")
 API_URL="https://api.sno.local.lab:6443"
 TIMEOUT=900  # 15 minutes
 
 echo "============================================="
-echo "  OCP SNO + Worker - Graceful Startup"
+echo "  OCP Compact Cluster - Graceful Startup"
 echo "============================================="
 
 # ---- Step 1: Verify and fix libvirt services ----
